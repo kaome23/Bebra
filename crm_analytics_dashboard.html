@@ -1,0 +1,653 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Аналитический дашборд для CRM • 3D Office Analytics</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #090d16;
+            color: #f8fafc;
+        }
+        .neon-card {
+            background: rgba(15, 23, 42, 0.78);
+            backdrop-filter: blur(16px);
+            border: 1px solid rgba(56, 189, 248, 0.22);
+            box-shadow: 0 0 25px rgba(14, 165, 233, 0.08);
+        }
+        .neon-card-pink {
+            border-color: rgba(244, 114, 182, 0.28);
+            box-shadow: 0 0 25px rgba(244, 114, 182, 0.08);
+        }
+        .neon-card-lime {
+            border-color: rgba(163, 230, 53, 0.28);
+            box-shadow: 0 0 25px rgba(163, 230, 53, 0.08);
+        }
+        .neon-card-amber {
+            border-color: rgba(250, 204, 21, 0.28);
+            box-shadow: 0 0 25px rgba(250, 204, 21, 0.08);
+        }
+        #office-canvas {
+            cursor: grab;
+        }
+        #office-canvas:active {
+            cursor: grabbing;
+        }
+    </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-cyan-500 selection:text-slate-950">
+
+    <!-- Top Navigation Bar -->
+    <header class="sticky top-0 z-50 bg-slate-950/90 backdrop-blur-xl border-b border-cyan-500/20">
+        <div class="max-w-[1440px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-cyan-400 via-blue-500 to-fuchsia-500 flex items-center justify-center font-extrabold text-slate-950 text-base shadow-lg shadow-cyan-500/30">
+                    CRM
+                </div>
+                <div>
+                    <h1 class="font-extrabold text-base sm:text-lg tracking-tight text-white leading-none">
+                        Аналитический дашборд для CRM
+                    </h1>
+                    <p class="text-[11px] text-cyan-400 font-semibold uppercase tracking-widest mt-1">
+                        3D-мониторинг отдела продаж • DIGITAL.UZ
+                    </p>
+                </div>
+            </div>
+
+            <!-- Period Filter Tabs -->
+            <div class="hidden md:flex items-center bg-slate-900 p-1 rounded-xl border border-slate-800 text-xs font-semibold">
+                <button onclick="setPeriod('today')" id="tab-today" class="period-btn px-3.5 py-1.5 rounded-lg bg-cyan-500 text-slate-950 transition">Сегодня</button>
+                <button onclick="setPeriod('week')" id="tab-week" class="period-btn px-3.5 py-1.5 rounded-lg text-slate-400 hover:text-white transition">Неделя</button>
+                <button onclick="setPeriod('month')" id="tab-month" class="period-btn px-3.5 py-1.5 rounded-lg text-slate-400 hover:text-white transition">Месяц</button>
+            </div>
+
+            <div class="flex items-center gap-2.5">
+                <button onclick="addNewDeal()" class="bg-gradient-to-r from-cyan-400 to-blue-500 hover:from-cyan-300 hover:to-blue-400 text-slate-950 font-extrabold text-xs sm:text-sm px-4 py-2.5 rounded-xl shadow-lg shadow-cyan-500/25 transition transform hover:-translate-y-0.5">
+                    + Новая сделка
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Dashboard Workspace -->
+    <main class="max-w-[1440px] mx-auto px-4 sm:px-6 py-6 space-y-6">
+
+        <!-- KPI Top Row -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="neon-card rounded-2xl p-5">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-bold uppercase tracking-wider text-cyan-400">Выручка в CRM</span>
+                    <span class="px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 text-xs font-bold" id="kpi-rev-growth">+18.4%</span>
+                </div>
+                <div class="text-2xl sm:text-3xl font-extrabold text-white mt-2" id="kpi-revenue">48 500 000 сум</div>
+                <div class="text-xs text-slate-400 mt-1">Закрытые сделки за выбранный период</div>
+            </div>
+
+            <div class="neon-card neon-card-pink rounded-2xl p-5">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-bold uppercase tracking-wider text-pink-400">Активные лиды</span>
+                    <span class="px-2 py-0.5 rounded-md bg-pink-500/20 text-pink-300 text-xs font-bold" id="kpi-leads-badge">В работе</span>
+                </div>
+                <div class="text-2xl sm:text-3xl font-extrabold text-white mt-2" id="kpi-leads">142</div>
+                <div class="text-xs text-slate-400 mt-1">Распределено между 4 менеджерами</div>
+            </div>
+
+            <div class="neon-card neon-card-lime rounded-2xl p-5">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-bold uppercase tracking-wider text-lime-400">Конверсия воронки</span>
+                    <span class="px-2 py-0.5 rounded-md bg-lime-500/20 text-lime-300 text-xs font-bold">+4.2%</span>
+                </div>
+                <div class="text-2xl sm:text-3xl font-extrabold text-white mt-2" id="kpi-conv">31.8%</div>
+                <div class="text-xs text-slate-400 mt-1">Из первичного контакта в оплату</div>
+            </div>
+
+            <div class="neon-card neon-card-amber rounded-2xl p-5">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-bold uppercase tracking-wider text-amber-300">Средний чек</span>
+                    <span class="px-2 py-0.5 rounded-md bg-amber-400/20 text-amber-200 text-xs font-bold">B2B / EdTech</span>
+                </div>
+                <div class="text-2xl sm:text-3xl font-extrabold text-white mt-2" id="kpi-avg">1 850 000 сум</div>
+                <div class="text-xs text-slate-400 mt-1">Средняя сумма договора</div>
+            </div>
+        </div>
+
+        <!-- Center Grid: 3D Office Digital Twin + Sales Funnel & Team -->
+        <div class="grid lg:grid-cols-12 gap-6">
+
+            <!-- 3D Office Scene (Inspired by the Photo) -->
+            <div class="lg:col-span-7 neon-card rounded-3xl overflow-hidden flex flex-col">
+                <!-- Paint 3D Style Top Bar -->
+                <div class="bg-slate-900/95 border-b border-slate-800 px-4 py-2.5 flex items-center justify-between text-xs">
+                    <div class="flex items-center gap-2">
+                        <span class="w-2.5 h-2.5 rounded-full bg-cyan-400 animate-pulse"></span>
+                        <span class="font-bold text-slate-200">3D-визуализация офиса продаж (Переговорная и рабочие зоны)</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button onclick="resetOfficeCamera()" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-cyan-300 font-semibold transition">
+                            Сбросить вид
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Interactive 3D Viewport -->
+                <div class="relative w-full h-[390px] sm:h-[430px]" id="office-canvas">
+                    <div class="absolute top-3 left-3 z-10 bg-slate-950/80 backdrop-blur-md border border-cyan-500/30 rounded-xl px-3.5 py-2 text-xs">
+                        <span class="text-slate-400">Выбран сотрудник:</span>
+                        <strong class="text-cyan-300 ml-1" id="selected-agent-label">Все менеджеры (4 в офисе)</strong>
+                    </div>
+
+                    <div class="absolute bottom-3 left-3 z-10 bg-slate-950/75 backdrop-blur-md text-slate-300 text-[11px] px-3 py-1.5 rounded-lg pointer-events-none">
+                        🖱️ Вращайте панорамный офис мышью • Нажмите на карточку менеджера справа для подсветки
+                    </div>
+                </div>
+
+                <!-- Manager Filter Strip -->
+                <div class="bg-slate-900/90 border-t border-slate-800 p-3 grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                    <button onclick="focusManager('cream', 'Алишер (Руководитель)')" class="flex items-center gap-2.5 p-2 rounded-xl bg-slate-800/80 hover:bg-slate-800 border border-amber-200/30 text-left transition">
+                        <span class="w-3.5 h-3.5 rounded-full bg-amber-200 shrink-0 shadow shadow-amber-200"></span>
+                        <div class="truncate">
+                            <div class="text-xs font-bold text-white truncate">Алишер</div>
+                            <div class="text-[10px] text-amber-200">18.2 млн • 98%</div>
+                        </div>
+                    </button>
+
+                    <button onclick="focusManager('cyan', 'Малика (Senior CRM)')" class="flex items-center gap-2.5 p-2 rounded-xl bg-slate-800/80 hover:bg-slate-800 border border-cyan-400/30 text-left transition">
+                        <span class="w-3.5 h-3.5 rounded-full bg-cyan-400 shrink-0 shadow shadow-cyan-400"></span>
+                        <div class="truncate">
+                            <div class="text-xs font-bold text-white truncate">Малика</div>
+                            <div class="text-[10px] text-cyan-300">14.5 млн • 94%</div>
+                        </div>
+                    </button>
+
+                    <button onclick="focusManager('pink', 'Дилноза (Переговоры)')" class="flex items-center gap-2.5 p-2 rounded-xl bg-slate-800/80 hover:bg-slate-800 border border-pink-400/30 text-left transition">
+                        <span class="w-3.5 h-3.5 rounded-full bg-pink-400 shrink-0 shadow shadow-pink-400"></span>
+                        <div class="truncate">
+                            <div class="text-xs font-bold text-white truncate">Дилноза</div>
+                            <div class="text-[10px] text-pink-300">10.1 млн • 89%</div>
+                        </div>
+                    </button>
+
+                    <button onclick="focusManager('lime', 'Жасур (Аналитик B2B)')" class="flex items-center gap-2.5 p-2 rounded-xl bg-slate-800/80 hover:bg-slate-800 border border-lime-400/30 text-left transition">
+                        <span class="w-3.5 h-3.5 rounded-full bg-lime-400 shrink-0 shadow shadow-lime-400"></span>
+                        <div class="truncate">
+                            <div class="text-xs font-bold text-white truncate">Жасур</div>
+                            <div class="text-[10px] text-lime-300">5.7 млн • 82%</div>
+                        </div>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Right Column: Sales Funnel + Revenue Dynamics -->
+            <div class="lg:col-span-5 space-y-6">
+                <!-- Funnel Card -->
+                <div class="neon-card rounded-3xl p-6">
+                    <div class="flex items-center justify-between mb-4">
+                        <h2 class="text-base font-extrabold text-white">Воронка продаж CRM</h2>
+                        <span class="text-xs text-cyan-400 font-semibold">Live-статус</span>
+                    </div>
+
+                    <div class="space-y-3.5 text-xs">
+                        <div>
+                            <div class="flex justify-between font-semibold mb-1">
+                                <span class="text-slate-300">1. Новые заявки с сайта</span>
+                                <span class="text-cyan-300 font-bold" id="funnel-1">320 лидов (100%)</span>
+                            </div>
+                            <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden">
+                                <div class="h-full bg-gradient-to-r from-cyan-400 to-blue-500 rounded-full" style="width: 100%"></div>
+                            </div>
+                        </div>
+
+                        <div>
+                            <div class="flex justify-between font-semibold mb-1">
+                                <span class="text-slate-300">2. Квалификация и звонок</span>
+                                <span class="text-pink-300 font-bold" id="funnel-2">214 лидов (66.8%)</span>
+                            </div>
+                            <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden">
+                                <div class="h-full bg-gradient-to-r from-pink-400 to-fuchsia-500 rounded-full" style="width: 67%"></div>
+                            </div>
+                        </div>
+
+                        <div>
+                            <div class="flex justify-between font-semibold mb-1">
+                                <span class="text-slate-300">3. Презентация в 3D-переговорной</span>
+                                <span class="text-amber-300 font-bold" id="funnel-3">142 лида (44.3%)</span>
+                            </div>
+                            <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden">
+                                <div class="h-full bg-gradient-to-r from-amber-300 to-orange-400 rounded-full" style="width: 44%"></div>
+                            </div>
+                        </div>
+
+                        <div>
+                            <div class="flex justify-between font-semibold mb-1">
+                                <span class="text-slate-300">4. Оплаченные договоры</span>
+                                <span class="text-lime-300 font-bold" id="funnel-4">102 сделки (31.8%)</span>
+                            </div>
+                            <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden">
+                                <div class="h-full bg-gradient-to-r from-lime-400 to-emerald-500 rounded-full" style="width: 32%"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Weekly Bar Chart Card -->
+                <div class="neon-card neon-card-pink rounded-3xl p-6">
+                    <div class="flex items-center justify-between mb-4">
+                        <h2 class="text-base font-extrabold text-white">Динамика закрытия сделок</h2>
+                        <span class="text-xs text-pink-400 font-semibold">Пн – Сб</span>
+                    </div>
+
+                    <div class="grid grid-cols-6 gap-2.5 items-end h-32 pt-4 px-1">
+                        <div class="flex flex-col items-center gap-1.5 h-full justify-end">
+                            <div class="w-full bg-gradient-to-t from-cyan-600 to-cyan-400 rounded-t-lg transition-all duration-500" style="height: 52%"></div>
+                            <span class="text-[11px] text-slate-400 font-semibold">Пн</span>
+                        </div>
+                        <div class="flex flex-col items-center gap-1.5 h-full justify-end">
+                            <div class="w-full bg-gradient-to-t from-cyan-600 to-cyan-400 rounded-t-lg transition-all duration-500" style="height: 68%"></div>
+                            <span class="text-[11px] text-slate-400 font-semibold">Вт</span>
+                        </div>
+                        <div class="flex flex-col items-center gap-1.5 h-full justify-end">
+                            <div class="w-full bg-gradient-to-t from-pink-600 to-pink-400 rounded-t-lg transition-all duration-500" style="height: 85%"></div>
+                            <span class="text-[11px] text-slate-400 font-semibold">Ср</span>
+                        </div>
+                        <div class="flex flex-col items-center gap-1.5 h-full justify-end">
+                            <div class="w-full bg-gradient-to-t from-cyan-600 to-cyan-400 rounded-t-lg transition-all duration-500" style="height: 61%"></div>
+                            <span class="text-[11px] text-slate-400 font-semibold">Чт</span>
+                        </div>
+                        <div class="flex flex-col items-center gap-1.5 h-full justify-end">
+                            <div class="w-full bg-gradient-to-t from-lime-500 to-lime-300 rounded-t-lg shadow-lg shadow-lime-400/20 transition-all duration-500" style="height: 96%"></div>
+                            <span class="text-[11px] text-lime-300 font-bold">Пт</span>
+                        </div>
+                        <div class="flex flex-col items-center gap-1.5 h-full justify-end">
+                            <div class="w-full bg-gradient-to-t from-amber-500 to-amber-300 rounded-t-lg transition-all duration-500" style="height: 74%"></div>
+                            <span class="text-[11px] text-slate-400 font-semibold">Сб</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Bottom Table: Active CRM Deals -->
+        <div class="neon-card rounded-3xl p-6">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
+                <div>
+                    <h2 class="text-lg font-extrabold text-white">Последние сделки в CRM</h2>
+                    <p class="text-xs text-slate-400">Оперативный реестр клиентов и статусов оплаты</p>
+                </div>
+                <input type="text" id="deal-search" onkeyup="filterDeals()" placeholder="Поиск клиента или менеджера..." class="bg-slate-900 border border-slate-700 focus:border-cyan-400 rounded-xl px-4 py-2 text-xs text-white outline-none w-full sm:w-64">
+            </div>
+
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="border-b border-slate-800 text-[11px] uppercase tracking-wider text-slate-400">
+                            <th class="py-3 px-4">Клиент / Компания</th>
+                            <th class="py-3 px-4">Ответственный</th>
+                            <th class="py-3 px-4">Этап воронки</th>
+                            <th class="py-3 px-4">Сумма сделки</th>
+                            <th class="py-3 px-4 text-right">Действие</th>
+                        </tr>
+                    </thead>
+                    <tbody id="deals-tbody" class="divide-y divide-slate-800/80 text-sm">
+                        <tr class="hover:bg-slate-800/40 transition">
+                            <td class="py-3.5 px-4 font-bold text-white">ООО «ТехноСфера»</td>
+                            <td class="py-3.5 px-4 text-amber-200 font-medium">Алишер</td>
+                            <td class="py-3.5 px-4"><span class="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-300">Оплачено</span></td>
+                            <td class="py-3.5 px-4 font-mono font-bold text-cyan-300">12 400 000 сум</td>
+                            <td class="py-3.5 px-4 text-right"><button onclick="alert('Карточка сделки: ООО ТехноСфера — Договор подписан')" class="text-xs text-cyan-400 hover:underline font-semibold">Открыть</button></td>
+                        </tr>
+                        <tr class="hover:bg-slate-800/40 transition">
+                            <td class="py-3.5 px-4 font-bold text-white">Учебный центр «Digital Kids»</td>
+                            <td class="py-3.5 px-4 text-cyan-300 font-medium">Малика</td>
+                            <td class="py-3.5 px-4"><span class="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-400/20 text-amber-200">Переговоры</span></td>
+                            <td class="py-3.5 px-4 font-mono font-bold text-cyan-300">8 900 000 сум</td>
+                            <td class="py-3.5 px-4 text-right"><button onclick="alert('Карточка сделки: Digital Kids — Назначена 3D-демонстрация')" class="text-xs text-cyan-400 hover:underline font-semibold">Открыть</button></td>
+                        </tr>
+                        <tr class="hover:bg-slate-800/40 transition">
+                            <td class="py-3.5 px-4 font-bold text-white">IT-Академия «Future Lab»</td>
+                            <td class="py-3.5 px-4 text-pink-300 font-medium">Дилноза</td>
+                            <td class="py-3.5 px-4"><span class="px-2.5 py-1 rounded-full text-xs font-bold bg-pink-500/20 text-pink-300">Счет выставлен</span></td>
+                            <td class="py-3.5 px-4 font-mono font-bold text-cyan-300">15 000 000 сум</td>
+                            <td class="py-3.5 px-4 text-right"><button onclick="alert('Карточка сделки: Future Lab — Ожидается оплата по счету')" class="text-xs text-cyan-400 hover:underline font-semibold">Открыть</button></td>
+                        </tr>
+                        <tr class="hover:bg-slate-800/40 transition">
+                            <td class="py-3.5 px-4 font-bold text-white">Гимназия №45 (Внедрение CRM)</td>
+                            <td class="py-3.5 px-4 text-lime-300 font-medium">Жасур</td>
+                            <td class="py-3.5 px-4"><span class="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-300">Оплачено</span></td>
+                            <td class="py-3.5 px-4 font-mono font-bold text-cyan-300">12 200 000 сум</td>
+                            <td class="py-3.5 px-4 text-right"><button onclick="alert('Карточка сделки: Гимназия №45 — Успешно завершено')" class="text-xs text-cyan-400 hover:underline font-semibold">Открыть</button></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </main>
+
+    <!-- Three.js 3D Panoramic Office Scene (Recreating the Photo!) -->
+    <script>
+        const container = document.getElementById('office-canvas');
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x1e293b);
+
+        const camera = new THREE.PerspectiveCamera(46, container.clientWidth / container.clientHeight, 0.1, 100);
+        camera.position.set(0.2, 2.2, 6.4);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(container.clientWidth, container.clientHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        container.appendChild(renderer.domElement);
+
+        const controls = new THREE.OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.06;
+        controls.target.set(0, 1.35, -0.8);
+        controls.minDistance = 2.5;
+        controls.maxDistance = 11.5;
+        controls.maxPolarAngle = Math.PI / 2 - 0.05;
+
+        // Lighting
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.65);
+        scene.add(ambientLight);
+
+        const skyLight = new THREE.DirectionalLight(0xe0f2fe, 1.1);
+        skyLight.position.set(-4, 6, -4);
+        skyLight.castShadow = true;
+        scene.add(skyLight);
+
+        const warmAccentLight = new THREE.PointLight(0x38bdf8, 0.7, 15);
+        warmAccentLight.position.set(2, 3.8, 1);
+        scene.add(warmAccentLight);
+
+        // Materials
+        const carpetMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.85 });
+        const pillarMat = new THREE.MeshStandardMaterial({ color: 0xd6d3d1, roughness: 0.4 });
+        const glassMat = new THREE.MeshStandardMaterial({
+            color: 0xbae6fd,
+            emissive: 0x0284c7,
+            emissiveIntensity: 0.25,
+            roughness: 0.15,
+            metalness: 0.1
+        });
+        const frameMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.5 });
+        const deskWoodMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.35 });
+        const deskDarkMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.5 });
+        const chairLeatherMat = new THREE.MeshStandardMaterial({ color: 0x3e2723, roughness: 0.45 });
+
+        // Floor & Ceiling
+        const floor = new THREE.Mesh(new THREE.BoxGeometry(11, 0.2, 11), carpetMat);
+        floor.position.set(0, -0.1, -1);
+        floor.receiveShadow = true;
+        scene.add(floor);
+
+        const ceiling = new THREE.Mesh(new THREE.BoxGeometry(11, 0.2, 11), pillarMat);
+        ceiling.position.set(0, 4.7, -1);
+        scene.add(ceiling);
+
+        // Modern LED Ceiling Light Strips (as seen on ceiling in photo!)
+        function addLedStrip(x, z, w, d) {
+            const strip = new THREE.Mesh(
+                new THREE.BoxGeometry(w, 0.06, d),
+                new THREE.MeshBasicMaterial({ color: 0xffffff })
+            );
+            strip.position.set(x, 4.58, z);
+            scene.add(strip);
+        }
+        addLedStrip(-2.0, -1.5, 3.2, 0.12);
+        addLedStrip(1.8, -1.5, 3.2, 0.12);
+        addLedStrip(0, 1.2, 4.5, 0.12);
+
+        // Panoramic Windows (Back & Left Walls)
+        const backGlass = new THREE.Mesh(new THREE.PlaneGeometry(10.8, 4.4), glassMat);
+        backGlass.position.set(0, 2.3, -6.3);
+        scene.add(backGlass);
+
+        const leftGlass = new THREE.Mesh(new THREE.PlaneGeometry(10.8, 4.4), glassMat);
+        leftGlass.rotation.y = Math.PI / 2;
+        leftGlass.position.set(-5.3, 2.3, -1);
+        scene.add(leftGlass);
+
+        // Window Mullions & Marble Columns
+        [-5.2, -2.5, 0.8, 3.8, 5.2].forEach(px => {
+            const col = new THREE.Mesh(new THREE.BoxGeometry(0.42, 4.7, 0.42), pillarMat);
+            col.position.set(px, 2.3, -6.2);
+            scene.add(col);
+        });
+        for (let y = 0.8; y <= 4.0; y += 1.1) {
+            const bar = new THREE.Mesh(new THREE.BoxGeometry(10.8, 0.06, 0.08), frameMat);
+            bar.position.set(0, y, -6.25);
+            scene.add(bar);
+        }
+
+        // Left Executive Desk + Big Presentation Screen (matching photo!)
+        const leftDeskGroup = new THREE.Group();
+        const lTop = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.1, 1.1), deskDarkMat);
+        lTop.position.set(0, 0.82, 0);
+        lTop.castShadow = true;
+        leftDeskGroup.add(lTop);
+
+        const lPedestal = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.8, 0.95), deskWoodMat);
+        lPedestal.position.set(-0.6, 0.4, 0);
+        leftDeskGroup.add(lPedestal);
+
+        const lLeg = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.8, 0.9), frameMat);
+        lLeg.position.set(0.95, 0.4, 0);
+        leftDeskGroup.add(lLeg);
+        leftDeskGroup.position.set(-2.3, 0, -0.3);
+        leftDeskGroup.rotation.y = 0.18;
+        scene.add(leftDeskGroup);
+
+        // Big Presentation Monitor Stand behind left desk (like in the photo!)
+        const tvStand = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.12, 2.4, 16), frameMat);
+        tvStand.position.set(-2.1, 1.2, -1.7);
+        scene.add(tvStand);
+
+        const tvBezel = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.45, 0.1), new THREE.MeshStandardMaterial({ color: 0x0f172a }));
+        tvBezel.position.set(-2.1, 2.25, -1.65);
+        scene.add(tvBezel);
+
+        const tvScreen = new THREE.Mesh(
+            new THREE.PlaneGeometry(2.42, 1.3),
+            new THREE.MeshBasicMaterial({ color: 0x0284c7 })
+        );
+        tvScreen.position.set(-2.1, 2.25, -1.59);
+        scene.add(tvScreen);
+
+        // Right Conference Table + Laptops + Office Chairs (matching photo!)
+        const confTable = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.09, 1.45), deskWoodMat);
+        confTable.position.set(2.3, 0.82, 0.1);
+        confTable.rotation.y = -0.15;
+        confTable.castShadow = true;
+        scene.add(confTable);
+
+        const confBase = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.8, 0.6), frameMat);
+        confBase.position.set(2.3, 0.4, 0.1);
+        scene.add(confBase);
+
+        // Laptop on Conference Table with glowing CRM screen
+        const laptopBase = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.03, 0.34), frameMat);
+        laptopBase.position.set(1.9, 0.88, 0.25);
+        scene.add(laptopBase);
+
+        const laptopDisplay = new THREE.Mesh(
+            new THREE.BoxGeometry(0.48, 0.32, 0.02),
+            new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
+        );
+        laptopDisplay.position.set(1.9, 1.03, 0.1);
+        laptopDisplay.rotation.x = -0.22;
+        scene.add(laptopDisplay);
+
+        // Office Swivel Chairs
+        function createOfficeChair(x, z, rotY) {
+            const chair = new THREE.Group();
+            const seat = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.08, 0.52), chairLeatherMat);
+            seat.position.y = 0.48;
+            chair.add(seat);
+            const back = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.55, 0.08), chairLeatherMat);
+            back.position.set(0, 0.78, -0.22);
+            chair.add(back);
+            const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.45, 10), frameMat);
+            stem.position.y = 0.24;
+            chair.add(stem);
+            chair.position.set(x, 0, z);
+            chair.rotation.y = rotY;
+            scene.add(chair);
+        }
+        createOfficeChair(-3.2, -0.9, 0.5);
+        createOfficeChair(-1.1, -1.4, 0.2);
+        createOfficeChair(1.9, 1.15, Math.PI);
+        createOfficeChair(3.3, 0.9, -2.3);
+        createOfficeChair(3.4, -0.6, -1.2);
+
+        // 4 Paint 3D Stylized Office Managers (matching exact colors & positions in photo!)
+        function createManagerAvatar(colorHex, x, z, rotY) {
+            const group = new THREE.Group();
+            const mat = new THREE.MeshStandardMaterial({
+                color: colorHex,
+                roughness: 0.3,
+                metalness: 0.05
+            });
+
+            const head = new THREE.Mesh(new THREE.SphereGeometry(0.23, 24, 24), mat);
+            head.position.y = 1.66;
+            head.castShadow = true;
+            group.add(head);
+
+            const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.16, 0.65, 20), mat);
+            torso.position.y = 1.13;
+            torso.castShadow = true;
+            group.add(torso);
+
+            const armL = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.05, 0.58, 14), mat);
+            armL.position.set(-0.26, 1.13, 0);
+            armL.rotation.z = 0.1;
+            group.add(armL);
+
+            const armR = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.05, 0.58, 14), mat);
+            armR.position.set(0.26, 1.13, 0);
+            armR.rotation.z = -0.1;
+            group.add(armR);
+
+            const legL = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.06, 0.78, 14), mat);
+            legL.position.set(-0.09, 0.4, 0);
+            group.add(legL);
+
+            const legR = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.06, 0.78, 14), mat);
+            legR.position.set(0.09, 0.4, 0);
+            group.add(legR);
+
+            group.position.set(x, 0, z);
+            group.rotation.y = rotY;
+            scene.add(group);
+            return { group, mat };
+        }
+
+        const managers = {
+            cream: createManagerAvatar(0xfef08a, -3.55, 0.9, 0.65),   // Left pale-yellow figure
+            lime: createManagerAvatar(0xa3e635, -0.35, -2.5, 0.1),   // Back bright lime-yellow figure
+            cyan: createManagerAvatar(0x38bdf8, 0.15, 0.85, 1.3),    // Center-front cyan figure
+            pink: createManagerAvatar(0xf472b6, 0.85, 0.95, -1.4)    // Center-front pink figure facing cyan
+        };
+
+        // Highlight / Focus Manager
+        function focusManager(key, label) {
+            document.getElementById('selected-agent-label').textContent = label;
+            Object.keys(managers).forEach(k => {
+                managers[k].mat.emissive.setHex(k === key ? 0x38bdf8 : 0x000000);
+                managers[k].mat.emissiveIntensity = k === key ? 0.35 : 0;
+            });
+        }
+
+        function resetOfficeCamera() {
+            camera.position.set(0.2, 2.2, 6.4);
+            controls.target.set(0, 1.35, -0.8);
+            controls.update();
+            document.getElementById('selected-agent-label').textContent = 'Все менеджеры (4 в офисе)';
+            Object.keys(managers).forEach(k => {
+                managers[k].mat.emissive.setHex(0x000000);
+                managers[k].mat.emissiveIntensity = 0;
+            });
+        }
+
+        // Animation Loop
+        const clock = new THREE.Clock();
+        function animate() {
+            requestAnimationFrame(animate);
+            const t = clock.getElapsedTime();
+
+            managers.cream.group.position.y = Math.sin(t * 1.9) * 0.02;
+            managers.lime.group.position.y = Math.sin(t * 1.7 + 1) * 0.02;
+            managers.cyan.group.position.y = Math.sin(t * 2.1 + 2) * 0.025;
+            managers.pink.group.position.y = Math.sin(t * 2.0 + 3) * 0.025;
+
+            controls.update();
+            renderer.render(scene, camera);
+        }
+        animate();
+
+        window.addEventListener('resize', () => {
+            if (!container) return;
+            camera.aspect = container.clientWidth / container.clientHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(container.clientWidth, container.clientHeight);
+        });
+
+        // Dashboard Period Switcher
+        const periodData = {
+            today: { rev: '48 500 000 сум', growth: '+18.4%', leads: '142', conv: '31.8%', avg: '1 850 000 сум' },
+            week:  { rev: '214 800 000 сум', growth: '+24.1%', leads: '618', conv: '34.2%', avg: '2 100 000 сум' },
+            month: { rev: '890 400 000 сум', growth: '+31.5%', leads: '2 450', conv: '36.0%', avg: '2 350 000 сум' }
+        };
+
+        function setPeriod(p) {
+            document.querySelectorAll('.period-btn').forEach(btn => {
+                btn.classList.remove('bg-cyan-500', 'text-slate-950');
+                btn.classList.add('text-slate-400');
+            });
+            const active = document.getElementById('tab-' + p);
+            active.classList.add('bg-cyan-500', 'text-slate-950');
+            active.classList.remove('text-slate-400');
+
+            const d = periodData[p];
+            document.getElementById('kpi-revenue').textContent = d.rev;
+            document.getElementById('kpi-rev-growth').textContent = d.growth;
+            document.getElementById('kpi-leads').textContent = d.leads;
+            document.getElementById('kpi-conv').textContent = d.conv;
+            document.getElementById('kpi-avg').textContent = d.avg;
+        }
+
+        // Add Quick Demo Deal
+        function addNewDeal() {
+            const client = prompt('Введите название компании клиента:', 'ООО «Smart Edu»');
+            if (!client) return;
+            const amount = prompt('Сумма сделки (в сумах):', '9 500 000');
+            if (!amount) return;
+
+            const tbody = document.getElementById('deals-tbody');
+            const tr = document.createElement('tr');
+            tr.className = 'hover:bg-slate-800/40 transition bg-cyan-500/10';
+            tr.innerHTML = `
+                <td class="py-3.5 px-4 font-bold text-white">${client}</td>
+                <td class="py-3.5 px-4 text-cyan-300 font-medium">Малика</td>
+                <td class="py-3.5 px-4"><span class="px-2.5 py-1 rounded-full text-xs font-bold bg-cyan-500/20 text-cyan-300">Новая заявка</span></td>
+                <td class="py-3.5 px-4 font-mono font-bold text-cyan-300">${amount} сум</td>
+                <td class="py-3.5 px-4 text-right"><button onclick="alert('Новая сделка: ${client}')" class="text-xs text-cyan-400 hover:underline font-semibold">Открыть</button></td>
+            `;
+            tbody.prepend(tr);
+        }
+
+        // Filter Table
+        function filterDeals() {
+            const q = document.getElementById('deal-search').value.toLowerCase();
+            document.querySelectorAll('#deals-tbody tr').forEach(row => {
+                row.style.display = row.textContent.toLowerCase().includes(q) ? '' : 'none';
+            });
+        }
+    </script>
+</body>
+</html>
